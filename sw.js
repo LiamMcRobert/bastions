@@ -5,7 +5,7 @@
    - Icônes et manifeste : servis depuis le cache puis rafraîchis en arrière-plan.
    - Vérification de mise à jour (index.html?check=…) : toujours en direct, jamais mise en cache.
    - Le classement (script.google.com) n'est jamais mis en cache : il est toujours lu en direct. */
-const CACHE = 'bastions-v4';   // changer ce nom force le rafraîchissement des icônes et du manifeste
+const CACHE = 'bastions-v5';   // changer ce nom force le rafraîchissement des icônes et du manifeste
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
