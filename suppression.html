@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bastions — Supprimer mon compte</title>
+<style>body{font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:28px 18px;color:#1c2230;background:#f6f1e4}
+input,button{font:inherit;width:100%;padding:12px;margin:6px 0;border-radius:12px;border:2px solid #d8cfba;box-sizing:border-box}
+button{background:#b3261e;color:#fff;border:0;font-weight:700}button:disabled{opacity:.5}label{display:flex;gap:8px;align-items:flex-start;margin:10px 0}label input{width:auto;margin-top:4px}
+#msg{margin-top:14px;font-weight:600}a{color:#2f6fdc}</style></head><body>
+<h1>Supprimer mon compte Bastions</h1>
+<p>La suppression efface définitivement ton compte, tes temps, tes essais et ton avatar. Les statistiques de parties et les résultats de duels sont conservés de façon anonyme. <a href="confidentialite.html">Politique de confidentialité</a></p>
+<input id="login" placeholder="Login" maxlength="20" autocomplete="username">
+<input id="pin" placeholder="Code à 4 chiffres" inputmode="numeric" maxlength="4" autocomplete="current-password">
+<label><input type="checkbox" id="ok"> Je comprends que la suppression est définitive.</label>
+<button id="go">Supprimer mon compte</button>
+<p id="msg" role="status"></p>
+<script>
+const SB_URL = 'https://hpnmewnbeuwawgojcsbi.supabase.co', SB_KEY = 'sb_publishable_ZK8CRDLEE3G4EiAyX-wJdw_Bhy0nGHW';
+const $ = id => document.getElementById(id), msg = t => { $('msg').textContent = t; };
+const ERR = { inconnu: 'Login inconnu.', pin: 'Le code doit avoir 4 chiffres.', nocode: 'Ce Login n’a pas encore de code.' };
+$('go').onclick = async () => {
+  const login = $('login').value.trim(), pin = $('pin').value.trim();
+  if (!$('ok').checked) return msg('Coche la case pour confirmer.');
+  if (!login || !/^\d{4}$/.test(pin)) return msg('Indique ton Login et ton code à 4 chiffres.');
+  $('go').disabled = true; msg('Suppression en cours…');
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/bastions_post', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: { action: 'delete', login, pin } }) });
+    const d = await r.json();
+    if (d && d.ok) msg('Ton compte a été supprimé.');
+    else msg(d && d.error === 'code' ? 'Code incorrect (' + d.left + ' essai(s) restant(s)).' : d && d.error === 'bloque' ? 'Trop de codes erronés : réessaie dans ' + d.minutes + ' min.' : (ERR[d && d.error] || 'Erreur, réessaie plus tard.'));
+  } catch (e) { msg('Serveur injoignable : vérifie ta connexion.'); }
+  $('go').disabled = false;
+};
+</script></body></html>
