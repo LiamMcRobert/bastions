@@ -1,0 +1,55 @@
+# Temps de référence des défis du jour et de la semaine (ordinateur Absurde)
+# À placer dans le dépôt sous : .github/workflows/reference-absurde.yml
+# Chaque nuit, un ordinateur Absurde joue les défis qui n'ont pas encore de référence, à la place du joueur,
+# avec les 6 civilisations ; son meilleur temps devient la référence des médailles (à la place du meilleur temps en ligne).
+# Secrets nécessaires : SUPABASE_URL, SUPABASE_KEY (déjà créés) et REF_TOKEN (jeton choisi, aussi enregistré dans Supabase).
+
+name: Temps de référence des défis
+
+on:
+  schedule:
+    - cron: "40 23 * * *"      # 23 h 40 UTC : 0 h 40 (hiver) ou 1 h 40 (été) à Paris, juste après le changement de défi
+  workflow_dispatch:           # bouton « Run workflow » pour un lancement à la main
+
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Installer le navigateur
+        run: |
+          npm init -y > /dev/null
+          npm install playwright@1.49.1 > /dev/null
+          npx playwright install --with-deps chromium > /dev/null
+
+      - name: Simuler les défis et enregistrer les temps
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          REF_TOKEN: ${{ secrets.REF_TOKEN }}
+        run: |
+          cat > ref.mjs <<'JS'
+          import { chromium } from 'playwright';
+          const U = process.env.SUPABASE_URL, K = process.env.SUPABASE_KEY, T = process.env.REF_TOKEN;
+          const post = async b => (await fetch(U + '/rest/v1/rpc/bastions_post', { method: 'POST',
+            headers: { apikey: K, Authorization: 'Bearer ' + K, 'Content-Type': 'application/json' }, body: JSON.stringify({ body: b }) })).json();
+          const miss = await post({ action: 'refmissing' });
+          const ids = (miss && miss.ids) || [];
+          console.log('Défis sans référence :', ids.join(', ') || 'aucun');
+          if (!ids.length) process.exit(0);
+          const browser = await chromium.launch();
+          const page = await browser.newPage();
+          await page.goto('https://liammcrobert.github.io/bastions/index.html?refsim=' + ids.join(',') + '&t=' + Date.now(), { waitUntil: 'load', timeout: 180000 });
+          await page.waitForFunction(() => window.__refResult, null, { timeout: 40 * 60 * 1000, polling: 5000 });
+          const refs = await page.evaluate(() => window.__refResult);
+          for (const r of refs) console.log(r.id, r.t > 0 ? r.t + ' s (' + r.civ + ')' : 'non battu', JSON.stringify(r.detail));
+          const res = await post({ action: 'refset', token: T, refs });
+          console.log('Enregistrement :', JSON.stringify(res));
+          await browser.close();
+          if (!res || !res.ok) process.exit(1);
+          JS
+          node ref.mjs
